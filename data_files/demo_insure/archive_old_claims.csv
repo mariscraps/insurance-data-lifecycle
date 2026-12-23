@@ -1,0 +1,3 @@
+claim_id,policy_id,claim_type,payout_rub,opened_date,claim_status
+CLM-101,POL-071,ДТП,32000,2021-02-14,closed
+CLM-102,POL-085,Повреждение,15700,2021-08-03,closed

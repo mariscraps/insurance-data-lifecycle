@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Мой профиль{% endblock %}
+{% block content %}
+<div class="topbar">
+    <div>
+        <p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</p>
+        <h1>Мой профиль</h1>
+        <p class="muted">Учётная запись и безопасность входа</p>
+    </div>
+</div>
+
+<section class="form-panel">
+    <h2>{{ user.full_name }}</h2>
+    <p><b>Корпоративная почта:</b> {{ user.email }}</p>
+    <p><b>Роль:</b> {{ user.role }}</p>
+</section>
+
+<section class="form-panel" style="margin-top:18px">
+    <h2>Изменить пароль</h2>
+    <p class="muted">Для подтверждения укажите текущий пароль. Новый пароль должен содержать не менее 8 символов.</p>
+    <form method="post" class="form-grid">
+        <label>Текущий пароль<input name="current_password" type="password" autocomplete="current-password" required></label>
+        <label>Новый пароль<input name="new_password" type="password" minlength="8" autocomplete="new-password" required></label>
+        <label>Повторите новый пароль<input name="confirm_password" type="password" minlength="8" autocomplete="new-password" required></label>
+        <div class="form-actions"><button class="button primary" type="submit">Сохранить новый пароль</button></div>
+    </form>
+</section>
+{% endblock %}

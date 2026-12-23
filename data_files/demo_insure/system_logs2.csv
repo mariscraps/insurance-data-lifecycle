@@ -1,0 +1,4 @@
+event_id,event_type,component,created_at,severity
+EVT-001,login,web,2025-03-01T10:00:00,info
+EVT-002,file_upload,storage,2025-03-01T10:05:00,info
+EVT-003,validation_warning,catalog,2025-03-01T10:06:00,warning

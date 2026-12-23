@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}{{ 'Метаданные набора' if dataset else 'Добавить набор данных' }}{% endblock %}
+{% block content %}
+<div class="topbar">
+    <div>
+        <p class="eyebrow">КАТАЛОГ / {{ 'МЕТАДАННЫЕ' if dataset else 'ЗАГРУЗКА' }}</p>
+        <h1>{{ 'Метаданные набора' if dataset else 'Добавить набор данных' }}</h1>
+    </div>
+</div>
+
+{% if not dataset %}
+<form class="form-panel" method="post" enctype="multipart/form-data">
+    <div class="form-grid">
+        <label>Файл для загрузки
+            <input name="file" type="file" required>
+            <small class="muted">Максимальный размер файла — 100 МБ.</small>
+        </label>
+        <label>Категория
+            <select name="category" required>
+                {% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Подразделение
+            <select name="department">
+                <option value="" selected>Определить по категории</option>
+                {% for department in departments if department != 'Не указано' %}<option value="{{ department }}">{{ department }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Описание <span class="muted">(необязательно)</span>
+            <textarea name="description" rows="4" maxlength="4000" placeholder="Кратко опишите назначение и содержание набора"></textarea>
+        </label>
+    </div>
+    <div class="form-actions">
+        <a class="button secondary" href="{{ url_for('datasets') }}">Отмена</a>
+        <button class="button primary" type="submit">Загрузить файл</button>
+    </div>
+</form>
+{% else %}
+<form class="form-panel metadata-form" method="post">
+    <div class="form-grid">
+        <label>Название файла
+            <input name="name" value="{{ dataset.name }}" maxlength="160" required>
+        </label>
+        <label>Описание
+            <textarea name="description" rows="4" maxlength="4000">{{ dataset.description or '' }}</textarea>
+        </label>
+        <label>Категория
+            <select name="category" required>
+                {% for category in categories %}<option value="{{ category }}" {% if dataset.category == category %}selected{% endif %}>{{ category }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Подразделение
+            <select name="department" required>
+                {% for department in departments %}<option value="{{ department }}" {% if dataset.department == department %}selected{% endif %}>{{ department }}</option>{% endfor %}
+            </select>
+        </label>
+    </div>
+
+    <section class="metadata-readonly">
+        <h2>Системные метаданные</h2>
+        <div class="readonly-grid">
+            <div class="readonly-field"><span>Тип данных</span><div class="readonly-value">{{ dataset.file_type }} <small>{{ dataset.mime_type or 'application/octet-stream' }}</small></div></div>
+            <div class="readonly-field"><span>Владелец</span><div class="readonly-value">{{ dataset.owner }}</div></div>
+            <div class="readonly-field"><span>Размер файла</span><div class="readonly-value">{{ '%.3f'|format(dataset.size_bytes / 1024) }} КБ</div></div>
+            <div class="readonly-field"><span>Срок хранения</span><div class="readonly-value">{{ '%.2f'|format(dataset.retention_days / 365) }} лет — определяется правилом категории</div></div>
+            <div class="readonly-field"><span>Дата создания</span><div class="readonly-value">{{ dataset.created_at|local_time('%d.%m.%Y %H:%M:%S') if dataset.created_at else '—' }}</div></div>
+            <div class="readonly-field"><span>Дата изменения</span><div class="readonly-value">{{ dataset.updated_at|local_time('%d.%m.%Y %H:%M:%S') if dataset.updated_at else '—' }}</div></div>
+            <div class="readonly-field"><span>Дата последнего обращения</span><div class="readonly-value">{{ dataset.last_accessed_at|local_time('%d.%m.%Y %H:%M:%S') if dataset.last_accessed_at else '—' }}</div></div>
+            <div class="readonly-field checksum-field"><span>Контрольная сумма MD5</span><div class="readonly-value checksum-value">{{ dataset.md5_checksum or '—' }}</div></div>
+            <div class="readonly-field checksum-field"><span>Контрольная сумма SHA-256</span><div class="readonly-value checksum-value">{{ dataset.checksum }}</div></div>
+        </div>
+    </section>
+
+    <div class="form-actions">
+        <a class="button secondary" href="{{ url_for('datasets') }}">Отмена</a>
+        <button class="button primary" type="submit">Сохранить метаданные</button>
+    </div>
+</form>
+{% endif %}
+{% endblock %}

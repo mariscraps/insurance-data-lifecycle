@@ -1,0 +1,4 @@
+client_segment,description,active
+retail,Розничный клиент,true
+business,Корпоративный клиент,true
+premium,Премиальный клиент,false

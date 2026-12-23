@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Резервирование{% endblock %}
+{% block content %}
+<div class="topbar"><div><p class="eyebrow">ADMIN / ВОССТАНОВЛЕНИЕ</p><h1>Резервное копирование</h1><p class="muted">Полные и инкрементальные ZIP-копии содержат каталог и файлы, защищённые SHA-256.</p></div></div>
+<section class="backup-card">
+    <div class="backup-icon">↥</div>
+    <h2>Создать резервную копию</h2>
+    <p class="muted">Инкрементальная копия сохраняет изменения после предыдущей копии. Для неё требуется существующая полная копия.</p>
+    <div class="backup-actions">
+        <form method="post"><input type="hidden" name="action" value="full"><button class="button primary">Создать полную</button></form>
+        <form method="post"><input type="hidden" name="action" value="incremental"><button class="button secondary">Создать инкрементальную</button></form>
+    </div>
+    {% if backups %}
+    <hr><h2>Проверка целостности и восстановление</h2>
+    <form method="post" class="backup-actions">
+        <select name="filename" required>{% for backup in backups %}<option value="{{ backup.name }}">{{ backup.name }}</option>{% endfor %}</select>
+        <button class="button secondary" name="action" value="verify">Проверить цепочку и контрольные суммы</button>
+        <button class="button danger-action" name="action" value="restore"
+                onclick="return confirm('Восстановить каталог и файлы из выбранной резервной копии? Текущее содержимое хранилища будет заменено.')">Восстановить</button>
+    </form>
+    {% endif %}
+    {% if filename and operation_succeeded %}<div class="success-box">Операция завершена: <b>{{ filename }}</b></div>{% endif %}
+</section>
+<section class="table-panel backup-history">
+    <h2>История резервного копирования</h2>
+    <div class="backup-history-scroll">
+        <table>
+            <thead><tr><th>Дата и время</th><th>Название файла (backup file)</th><th>Тип</th><th>Размер</th><th>SHA-256</th></tr></thead>
+            <tbody>
+            {% for backup in backups %}
+            <tr>
+                <td>{{ backup.created_at }}</td>
+                <td>{{ backup.name }}</td>
+                <td>{{ backup.type }}</td>
+                <td>{{ backup.size_mb }} МБ</td>
+                <td><span class="checksum-short" title="{{ backup.sha256 }}">{{ backup.sha256 }}</span></td>
+            </tr>
+            {% else %}<tr><td class="empty" colspan="5">Резервные копии ещё не создавались.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

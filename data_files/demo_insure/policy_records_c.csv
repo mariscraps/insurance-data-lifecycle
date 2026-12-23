@@ -1,0 +1,4 @@
+policy_id,client_id,product,premium_rub,start_date,status
+POL-1001,CLI-001,ОСАГО,12450,2025-01-15,active
+POL-1002,CLI-002,КАСКО,58300,2025-02-01,active
+POL-1003,CLI-003,Имущество,21700,2025-03-10,closed

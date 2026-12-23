@@ -1,0 +1,4 @@
+claim_id,policy_id,claim_type,payout_rub,opened_date,claim_status
+CLM-501,POL-1001,ДТП,42800,2025-04-04,closed
+CLM-502,POL-1002,Повреждение,86500,2025-05-12,in_review
+CLM-503,POL-1003,Залив,19300,2025-06-20,closed

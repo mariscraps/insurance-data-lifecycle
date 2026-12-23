@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}Жизненный цикл{% endblock %}
+{% block content %}
+<div class="lifecycle-page">
+    <div class="topbar lifecycle-heading">
+        <div>
+            <p class="eyebrow">LIFECYCLE / РАЗГРАНИЧЕНИЕ РОЛЕЙ</p>
+            <h1>Жизненный цикл данных</h1>
+        </div>
+    </div>
+
+    <section class="panel redundancy-panel">
+        <div class="panel-head">
+            <div>
+                <h2>Кандидаты на архивирование или удаление</h2>
+                <p class="muted">Полные дубликаты, возможные старые версии и тёмные данные (без обращений более 180 дней).</p>
+            </div>
+            <span>{{ redundancy_candidates|length }} кандидатов</span>
+        </div>
+        <div class="candidate-table-scroll">
+            <table class="dataset-table candidate-table">
+                <thead>
+                <tr>
+                    <th>Тип</th><th>Объект</th><th>Причина</th><th>Последнее обращение</th>
+                    <th>Возможное высвобождение</th>
+                    {% if current_user.role in ['owner', 'steward', 'admin'] %}<th>Действие</th>{% endif %}
+                </tr>
+                </thead>
+                <tbody>
+                {% for candidate in redundancy_candidates %}
+                <tr>
+                    <td>
+                        <span class="candidate-type {% if candidate.candidate_type == 'Полный дубликат' %}candidate-duplicate{% elif candidate.candidate_type == 'Возможная старая версия' %}candidate-version{% else %}candidate-stale{% endif %}">{{ candidate.candidate_type }}</span>
+                        {% if candidate.candidate_type == 'Полный дубликат' %}
+                        <small class="duplicate-confirmation {{ 'confirmed' if candidate.duplicate_confirmed else 'unconfirmed' }}">
+                            {{ 'Дубликат подтвержден' if candidate.duplicate_confirmed else 'Дубликат не подтвержден' }}
+                        </small>
+                        {% endif %}
+                    </td>
+                    <td><b>{{ candidate.name }}</b><small class="table-sub">{{ candidate.owner }}</small></td>
+                    <td>{{ candidate.reason }}</td>
+                    <td class="nowrap">{{ candidate.last_accessed_at|local_time if candidate.last_accessed_at else '—' }}</td>
+                    <td class="nowrap">{{ '%.3f'|format(candidate.estimated_freed_kb) }} КБ</td>
+                    {% if current_user.role == 'owner' %}
+                    <td>
+                        <form class="candidate-request" method="post">
+                            <input type="hidden" name="dataset_id" value="{{ candidate.dataset_id }}">
+                            <select name="action" aria-label="Запрашиваемая операция">
+                                {% if candidate.status == 'active' %}<option value="archive">Архивировать</option>{% endif %}
+                                <option value="deleted">Удалить</option>
+                            </select>
+                            <button class="button small">Запросить</button>
+                        </form>
+                    </td>
+                    {% elif current_user.role == 'admin' %}
+                    <td class="candidate-actions">
+                        <form method="post">
+                            <input type="hidden" name="dataset_id" value="{{ candidate.dataset_id }}">
+                            {% if candidate.status == 'active' %}
+                            <button class="button small secondary" name="action" value="archive_candidate">Архивировать</button>
+                            {% endif %}
+                            <button class="button small danger" name="action" value="delete_candidate"
+                                onclick="return confirm('Удалить файл из хранилища без возможности восстановления?')">Удалить</button>
+                        </form>
+                    </td>
+                    {% elif current_user.role == 'steward' %}
+                    <td>
+                        {% if candidate.candidate_type == 'Полный дубликат' and candidate.status == 'active' and not candidate.duplicate_confirmed %}
+                        <form method="post">
+                            <input type="hidden" name="dataset_id" value="{{ candidate.dataset_id }}">
+                            <button class="button small secondary" name="action" value="duplicate">Подтвердить дубликат</button>
+                        </form>
+                        {% else %}—{% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr><td class="empty" colspan="{{ 6 if current_user.role in ['owner', 'steward', 'admin'] else 5 }}">Кандидатов на оптимизацию не найдено.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="muted candidate-note">Оценки высвобождения по отдельным кандидатам могут пересекаться и не складываются автоматически.</p>
+    </section>
+
+    <div class="lifecycle-secondary">
+        {% if current_user.role == 'owner' %}
+        <section class="table-panel">
+            <h2>Мои активные наборы</h2>
+            <table>
+                <thead><tr><th>Набор</th><th>Статус</th><th>Запрос владельца</th></tr></thead>
+                <tbody>
+                {% for item in datasets %}
+                <tr>
+                    <td><b>{{ item.name }}</b></td>
+                    <td><span class="status {{ item.status }}">{{ item.status }}</span></td>
+                    <td>
+                        <form class="inline-form" method="post">
+                            <input type="hidden" name="dataset_id" value="{{ item.id }}">
+                            <select name="action">
+                                <option value="archive">Запросить архивирование</option>
+                                <option value="deleted">Запросить удаление</option>
+                            </select>
+                            <button class="button small">Отправить</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}<tr><td colspan="3" class="empty">У вас пока нет активных наборов.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </section>
+        {% endif %}
+
+        {% if current_user.role == 'steward' %}
+        <section class="table-panel retention-rules">
+            <h2>Правила хранения</h2>
+            <div class="retention-rules-scroll">
+                <table>
+                    <thead><tr><th>Категория данных</th><th>Срок хранения (в годах)</th><th>Действие по истечении</th><th>Настройка</th></tr></thead>
+                    <tbody>
+                    {% for rule in rules %}
+                    <tr>
+                        <td>{{ rule.category }}</td>
+                        <td>{{ rule.retention_days // 365 }}</td>
+                        <td>{{ 'Архивировать' if rule.expiry_action == 'archive' else 'Удалить' }}</td>
+                        <td>
+                            <details class="rule-editor">
+                                <summary class="button secondary small">Редактировать</summary>
+                                <form method="post" class="rule-edit-form">
+                                    <input type="hidden" name="action" value="save_rule">
+                                    <input type="hidden" name="category" value="{{ rule.category }}">
+                                    <label>Срок, лет
+                                        <input name="retention_years" type="number" min="1" max="100" step="1"
+                                               value="{{ (rule.retention_days / 365)|round|int }}" required>
+                                    </label>
+                                    <label>Действие
+                                        <select name="expiry_action">
+                                            <option value="archive" {% if rule.expiry_action == 'archive' %}selected{% endif %}>Архивировать</option>
+                                            <option value="deleted" {% if rule.expiry_action == 'deleted' %}selected{% endif %}>Удалить</option>
+                                        </select>
+                                    </label>
+                                    <button class="button small primary" type="submit">Сохранить</button>
+                                </form>
+                            </details>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted">По истечении срока система автоматически создаёт запрос на архивацию или удаление набора в соответствии с правилом. Удаление выполняется только после подтверждения администратором.</p>
+        </section>
+        {% endif %}
+
+        {% if current_user.role == 'admin' %}
+        <section class="table-panel">
+            <h2>Запросы владельцев на исполнение</h2>
+            <table>
+                <thead><tr><th>Запрос</th><th>Набор</th><th>Тип</th><th>Статус</th><th>Исполнение</th></tr></thead>
+                <tbody>
+                {% for lifecycle_request in lifecycle_requests %}
+                <tr>
+                    <td>#{{ lifecycle_request.id }}</td>
+                    <td>{{ lifecycle_request.dataset_id }}</td>
+                    <td>{{ lifecycle_request.action }}</td>
+                    <td>{{ lifecycle_request.status }}</td>
+                    <td>
+                        {% if lifecycle_request.status == 'pending' %}
+                        <form class="inline-form" method="post">
+                            <input type="hidden" name="dataset_id" value="{{ lifecycle_request.dataset_id }}">
+                            <input type="hidden" name="request_id" value="{{ lifecycle_request.id }}">
+                            <button class="button small" name="action" value="approve">Исполнить</button>
+                            <button class="button small secondary" name="action" value="reject">Отклонить</button>
+                        </form>
+                        {% else %}{{ lifecycle_request.reviewed_by or '' }}{% endif %}
+                    </td>
+                </tr>
+                {% else %}<tr><td colspan="5" class="empty">Подтверждаемых запросов нет.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}Архив данных{% endblock %}
+{% block content %}
+<div class="catalog-page">
+    <div class="catalog-fixed">
+        <div class="catalog-heading">
+            <div>
+                <p class="eyebrow">ДОЛГОСРОЧНОЕ ХРАНЕНИЕ</p>
+                <h1>Архив данных</h1>
+                <p class="muted">Архивные файлы доступны для чтения и скачивания, но их метаданные заблокированы.</p>
+            </div>
+        </div>
+        <section class="toolbar catalog-toolbar">
+            <form method="get">
+                <input name="q" value="{{ search }}" placeholder="Поиск по метаданным" aria-label="Поиск по метаданным">
+                <select name="category" aria-label="Фильтр по категории">
+                    <option value="">Все категории</option>
+                    {% for category in categories %}<option value="{{ category }}" {% if category_filter == category %}selected{% endif %}>{{ category }}</option>{% endfor %}
+                </select>
+                <select name="sort" aria-label="Сортировка">
+                    <option value="name" {% if sort == 'name' %}selected{% endif %}>По названию</option>
+                    <option value="size" {% if sort == 'size' %}selected{% endif %}>По объёму</option>
+                    <option value="date" {% if sort == 'date' %}selected{% endif %}>Сначала недавно открытые</option>
+                </select>
+                <button class="button secondary" type="submit">Найти</button>
+                {% if search or category_filter or sort != 'name' %}<a class="button secondary" href="{{ url_for('archive') }}">Сбросить</a>{% endif %}
+            </form>
+        </section>
+    </div>
+    <section class="table-panel catalog-table-scroll">
+        <table class="dataset-table archive-table">
+            <thead>
+            <tr>
+                <th>Файл / описание</th><th>Категория</th><th>Подразделение</th><th>Тип</th>
+                <th>Размер</th><th>Владелец</th><th>Создан</th><th>Последнее обращение</th>
+                <th>SHA-256</th><th>Срок хранения</th><th>Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in datasets %}
+            <tr>
+                <td>
+                    <a class="file-name-link" href="{{ url_for('dataset_view', dataset_id=item.id) }}" target="_blank" rel="noopener">{{ item.name }}</a>
+                    <small class="table-sub">{{ item.description or 'Описание не указано' }}</small>
+                </td>
+                <td><span class="category-tag {% if item.category == 'Договоры страхования (полисы)' %}category-policy{% elif item.category == 'Страховые случаи' %}category-claims{% elif item.category == 'Документы клиентов' %}category-clients{% elif item.category == 'Финансовые данные' %}category-finance{% elif item.category == 'Справочники клиентов' %}category-reference{% elif item.category == 'Отчётность и аналитика' %}category-reports{% elif item.category == 'Логи и системные данные' %}category-logs{% else %}category-other{% endif %}">{{ item.category }}</span></td>
+                <td>{{ item.department }}</td>
+                <td title="{{ item.mime_type or 'application/octet-stream' }}">{{ item.file_type }}</td>
+                <td class="nowrap">{{ '%.3f'|format(item.size_bytes / 1024) }} КБ</td>
+                <td>{{ item.owner }}</td>
+                <td class="nowrap">{{ item.created_at|local_time if item.created_at else '—' }}</td>
+                <td class="nowrap">{{ item.last_accessed_at|local_time if item.last_accessed_at else '—' }}</td>
+                <td><span class="checksum-short" title="{{ item.checksum }}">{{ item.checksum[:14] }}…</span></td>
+                <td class="nowrap">{{ item.retention_days // 365 }} лет</td>
+                <td class="dataset-actions">
+                    <a class="table-action" href="{{ url_for('dataset_download', dataset_id=item.id) }}">Скачать</a>
+                    {% if current_user.role == 'admin' %}
+                    <form method="post" action="{{ url_for('restore_archived_dataset', dataset_id=item.id) }}">
+                        <button class="table-action" type="submit">Восстановить из архива</button>
+                    </form>
+                    <form method="post" action="{{ url_for('delete_archived_dataset', dataset_id=item.id) }}"
+                          onsubmit="return confirm('Удалить архивный файл без возможности восстановления?')">
+                        <button class="table-action danger-action" type="submit">Удалить</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="11" class="empty">{% if search or category_filter %}Архивные файлы по выбранным условиям не найдены.{% else %}Архив пока пуст.{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+</div>
+{% endblock %}

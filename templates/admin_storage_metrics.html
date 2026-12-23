@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}Показатели хранения{% endblock %}
+{% block content %}
+<div class="topbar">
+    <div>
+        <p class="eyebrow">АДМИНИСТРИРОВАНИЕ / ЭКОЛОГИЧЕСКАЯ ОЦЕНКА</p>
+        <h1>Стоимость и энергопотребление</h1>
+        <p class="muted">Удельные показатели используются для расчёта месячной оценки по физически хранимым активным и архивным файлам.</p>
+    </div>
+</div>
+<form class="form-panel storage-settings-form" method="post">
+    <div class="form-grid">
+        <label>Стоимость хранения, ₽ за ГБ в месяц
+            <input name="price_per_gb_month" type="number" min="0" step="any" value="{{ setting.price_per_gb_month }}" required>
+        </label>
+        <label>Энергопотребление, кВт·ч за ГБ в месяц
+            <input name="kwh_per_gb_month" type="number" min="0" step="any" value="{{ setting.kwh_per_gb_month }}" required>
+        </label>
+        <label>Источник стоимости
+            <input name="price_source" maxlength="250" value="{{ setting.price_source }}" required>
+        </label>
+        <label>Источник энергопоказателя
+            <input name="energy_source" maxlength="250" value="{{ setting.energy_source }}" required>
+        </label>
+    </div>
+    <p class="muted">Текущие коэффициенты: {{ setting.price_per_gb_month }} ₽/ГБ·мес. и {{ setting.kwh_per_gb_month }} кВт·ч/ГБ·мес.</p>
+    <p class="muted">Последнее изменение: {{ setting.updated_at|local_time('%d.%m.%Y %H:%M:%S') }}; {{ setting.updated_by }}</p>
+    <div class="form-actions"><button class="button primary" type="submit">Сохранить показатели</button></div>
+</form>
+{% endblock %}

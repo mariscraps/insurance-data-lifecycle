@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}Обзор | DataCycle{% endblock %}
+{% block content %}
+<div class="topbar">
+    <div>
+        <p class="eyebrow">ЦЕНТР УПРАВЛЕНИЯ / {{ current_user.role|upper }}</p>
+        <h1>{% if owner_dashboard %}Экологичность моих данных{% else %}Экологичность данных системы{% endif %}</h1>
+        <p class="muted">Активные и архивные файлы учитываются; отсутствующие и удалённые исключены из расчётов хранения.</p>
+    </div>
+    <div class="dashboard-actions">
+        <a class="button secondary" href="{{ url_for('dashboard', refresh=1) }}">Обновить</a>
+        {% if current_user.role == 'auditor' %}
+        <a class="button primary" href="{{ url_for('dashboard_export') }}">Выгрузить отчёт об экологичности</a>
+        {% endif %}
+        {% if current_user.role == 'owner' %}
+        <a class="button primary" href="{{ url_for('dataset_new') }}">Добавить набор данных</a>
+        {% endif %}
+    </div>
+</div>
+
+<section class="hero-metric index-only">
+    <div>
+        <p class="eyebrow">ИНТЕГРАЛЬНЫЙ ИНДЕКС ЭКОЛОГИЧНОСТИ</p>
+        <div class="index-value">{{ metrics.index }}<small>/100</small></div>
+        <p class="muted">{% if owner_dashboard %}Рассчитан только по вашим файлам{% else %}Рассчитан по всем активным и архивным файлам{% endif %}</p>
+    </div>
+    <p class="index-summary">Единая взвешенная оценка экологичности по шкале от 0 до 100: чем выше значение, тем лучше. Расчёт с текущими компонентами приведён ниже.</p>
+</section>
+
+<div class="metric-grid">
+    <article><span class="metric-label">Объём файлов</span><strong>{{ metrics.total_mb }} МБ</strong></article>
+    <article><span class="metric-label">Избыточность</span><strong>{{ metrics.redundancy }}%</strong><span class="metric-sub">{{ metrics.duplicate_count }} записей в группах дубликатов; {{ metrics.extra_duplicate_count }} лишних копий ({{ '%.3f'|format(metrics.duplicate_kb) }} КБ). Сжимаемость {{ metrics.compressibility_pct }}%.</span></article>
+    <article><span class="metric-label">Без обращений более {{ metrics.inactive_days_threshold }} дней</span><strong>{{ metrics.inactive_pct }}%</strong><span class="metric-sub">{{ metrics.inactive_count }} из {{ datasets|length }} файлов; средний возраст {{ metrics.mean_age_days }} дн., максимальный {{ metrics.max_age_days }} дн.</span></article>
+    <article><span class="metric-label">Качество данных</span><strong>{{ metrics.quality }}%</strong><span class="metric-sub">
+        {% if metrics.total_cells or metrics.total_records %}
+        Пустые ячейки {{ metrics.empty_cells }}/{{ metrics.total_cells }}; ошибки проверки {{ metrics.failed_records }}/{{ metrics.total_records }}; CSV-аномалии {{ metrics.anomaly_cells }}/{{ metrics.total_cells }}.
+        {% else %}
+        Оценка качества {{ metrics.quality_fallback_score }}% для {{ metrics.quality_fallback_file_count }} файлов без распознанных табличных данных (по умолчанию 90%, корректируется дата-стюардом).
+        {% endif %}
+    </span></article>
+</div>
+<div class="metric-grid">
+    <article><span class="metric-label">Превышен срок хранения</span><strong>{{ metrics.expired_pct }}%</strong><span class="metric-sub">{{ metrics.expired_count }} из {{ datasets|length }} файлов; проверяется возраст от даты создания против срока хранения.</span></article>
+    <article><span class="metric-label">Аномальные ячейки CSV</span><strong>{% if metrics.total_cells %}{{ metrics.anomaly_pct }}%{% else %}—{% endif %}</strong><span class="metric-sub">
+        {% if metrics.total_cells %}{{ metrics.anomaly_cells }} из {{ metrics.total_cells }} распознанных CSV-ячеек. Другие форматы не входят в этот показатель.
+        {% else %}Не рассчитывается: в выбранных данных нет распознанных CSV-ячеек; не-CSV файлы исключены.{% endif %}
+    </span></article>
+    {% if show_storage_metrics %}
+    <article><span class="metric-label">Стоимость хранения</span><strong>{{ '%.6f'|format(cost.monthly_cost) }} ₽</strong><span class="metric-sub">в месяц; дубликаты {{ '%.8f'|format(cost.duplicate_cost) }} ₽ ({{ cost.duplicate_cost_pct }}%), тёмные данные {{ '%.8f'|format(cost.stale_cost) }} ₽ ({{ cost.stale_cost_pct }}%). Источник тарифа: {{ storage_settings.price_source }}</span></article>
+    <article><span class="metric-label">Энергопотребление хранения</span><strong>{{ '%.9f'|format(cost.monthly_energy) }} кВт·ч</strong><span class="metric-sub">в месяц; дубликаты {{ '%.12f'|format(cost.duplicate_energy) }} кВт·ч ({{ cost.duplicate_energy_pct }}%), тёмные данные {{ '%.12f'|format(cost.stale_energy) }} кВт·ч ({{ cost.stale_energy_pct }}%). Источник показателя: {{ storage_settings.energy_source }}</span></article>
+    {% endif %}
+    {% if show_users %}<article><span class="metric-label">Пользователи системы</span><strong>{{ total_users }}</strong><span class="metric-sub">зарегистрировано аккаунтов</span></article>{% endif %}
+    <article><span class="metric-label">{% if owner_dashboard %}Мои файлы{% else %}Зарегистрированные файлы{% endif %}</span><strong>{{ total_file_count }}</strong><span class="metric-sub">отсутствует: {{ missing_file_count }}</span></article>
+</div>
+
+<div class="two-col">
+    <section class="panel">
+        <div class="panel-head"><h2>Компоненты индекса</h2><span class="tag">ВЗВЕШЕННАЯ ОЦЕНКА</span></div>
+        {% for label, value, cls in [('Объёмная токсичность', metrics.volume, 'blue'), ('Избыточность', metrics.redundancy, 'orange'), ('Неактуальность / срок хранения', metrics.freshness, 'green'), ('Качество', metrics.quality, 'purple')] %}
+        <div class="progress-row"><span>{{ label }}</span><b>{{ value }}%</b><div class="progress"><i class="{{ cls }}" style="width:{{ value }}%"></i></div></div>
+        {% endfor %}
+        <p class="muted">Интегральный индекс — итоговая оценка. Для объёма, избыточности и неактуальности в итог берётся обратная величина; качество учитывается напрямую.</p>
+        <details class="metric-method" open>
+            <summary>Показать расчёты и смысл показателей</summary>
+            <div class="method-content">
+                <p><b>Интегральный индекс:</b> 0,20 × (100 − {{ metrics.volume }}%) + 0,25 × (100 − {{ metrics.redundancy }}%) + 0,20 × (100 − {{ metrics.freshness }}%) + 0,35 × {{ metrics.quality }}% = {{ metrics.index }}/100. Вклад компонентов: объём {{ metrics.index_volume_contribution }}, избыточность {{ metrics.index_redundancy_contribution }}, актуальность {{ metrics.index_freshness_contribution }}, качество {{ metrics.index_quality_contribution }} балла. В интерфейсе промежуточные значения округлены; итог считается по неокруглённым величинам.</p>
+                <p><b>Объёмная токсичность:</b> V = min(объём {{ metrics.total_mb }} МБ / 20 000 МБ × 100, 100) = {{ metrics.volume }}%. Это нормированный показатель объёма, а не процент от файлов.</p>
+                <p><b>Неактуальность:</b>
+                    {% if datasets %}
+                    не обращались более {{ metrics.inactive_days_threshold }} дней — {{ metrics.inactive_count }}/{{ datasets|length }} = {{ metrics.inactive_pct }}%; просрочен срок хранения — {{ metrics.expired_count }}/{{ datasets|length }} = {{ metrics.expired_pct }}%. Компонент индекса = 0,70 × {{ metrics.inactive_pct }}% + 0,30 × {{ metrics.expired_pct }}% = {{ metrics.freshness }}%.
+                    {% else %}Нет файлов для расчёта долей; показатель равен 0%.{% endif %}
+                    Возраст — время от даты создания до текущего момента; среднее {{ metrics.mean_age_days }} дней, максимум {{ metrics.max_age_days }} дней. При отсутствии даты последнего обращения файл считается не открывавшимся.
+                </p>
+                <p><b>Избыточность:</b>
+                    {% if datasets %}
+                    0,55 × доля записей в группах одинаковых SHA-256 ({{ metrics.duplicate_count }} из {{ datasets|length }} = {{ metrics.duplicate_pct }}%) + 0,20 × доля объёма файлов-копий по имени ({{ metrics.backup_derived_pct }}%) + 0,25 × сжимаемость ({{ metrics.compressibility_pct }}%) = {{ metrics.redundancy }}%.
+                    {% else %}Нет файлов для расчёта; избыточность равна 0%.{% endif %}
+                    Это взвешенный процентный балл, а не процент потерянного объёма.
+                </p>
+                <p><b>Сжимаемость:</b> для каждого файла система пробно считает размер после zlib-сжатия в памяти, не изменяя оригинал. Потенциальная экономия = Σ max(0, исходные байты − zlib-байты) = {{ metrics.compression_input_bytes }} − {{ metrics.compressed_output_bytes }} = {{ '%.3f'|format(metrics.compression_saving_kb) }} КБ по {{ metrics.compression_file_count }} файлам, где пробное сжатие уменьшило размер.
+                    {% if metrics.total_mb %}Сжимаемость = экономия / общий исходный объём ({{ metrics.total_mb }} МБ) × 100 = {{ metrics.compressibility_pct }}%.{% else %}Измеримого объёма нет, поэтому сжимаемость равна 0%.{% endif %}
+                    Если файл после zlib увеличивается, его экономия считается нулевой.
+                </p>
+                <p><b>Качество:</b>
+                    {% if metrics.total_cells or metrics.total_records %}
+                    100 − 0,35 × пустые ячейки ({{ metrics.missing_fields_pct }}%) − 0,35 × ошибки верификации ({{ metrics.verification_fail_pct }}%) − 0,30 × CSV-аномалии ({{ metrics.anomaly_pct }}%) = {{ metrics.quality }}%. Счётчики: пустые ячейки {{ metrics.empty_cells }}/{% if metrics.total_cells %}{{ metrics.total_cells }}{% else %}нет распознанных CSV-ячеек{% endif %}; ошибки {{ metrics.failed_records }}/{% if metrics.total_records %}{{ metrics.total_records }} записей{% else %}нет записей для верификации{% endif %}; аномалии {{ metrics.anomaly_cells }}/{% if metrics.total_cells %}{{ metrics.total_cells }}{% else %}нет распознанных CSV-ячеек{% endif %}. Неприменимые знаменатели дают 0% вклада; не-CSV форматы не включаются в счётчик ячеек.
+                    {% else %}
+                    Для файлов без распознанных CSV-ячеек и записей берётся среднее поля quality_score: {{ metrics.quality_fallback_score }}% по {{ metrics.quality_fallback_file_count }} файлам. При импорте оно по умолчанию 90% и может быть изменено дата-стюардом; это не результат CSV-проверки.
+                    {% endif %}
+                </p>
+                <p><b>Аномальные ячейки:</b> отрицательные числовые значения, найденные CSV-парсером; доля = {{ metrics.anomaly_cells }} / {{ metrics.total_cells }} × 100. Учитываются только данные CSV после строки заголовка; PDF, изображения и другие форматы не входят. При нулевом знаменателе показатель не применим, поэтому отображается «—», а не 0%.</p>
+            </div>
+        </details>
+    </section>
+    <section class="panel recommendations">
+        <div class="panel-head"><h2>Практические рекомендации</h2><span>ЭФФЕКТ</span></div>
+        {% for item in metrics.recommendations %}<div class="recommendation"><span>↗</span><p>{{ item }}</p></div>{% else %}<p class="muted">Критичных рекомендаций нет.</p>{% endfor %}
+        <p class="saving-note">Расчёт сжатия: для {{ metrics.compression_file_count }} файлов с положительной экономией складываются разницы «исходный размер − размер после zlib». Итого {{ metrics.compression_input_bytes }} − {{ metrics.compressed_output_bytes }} байт = {{ '%.3f'|format(metrics.compression_saving_kb) }} КБ. Это оценка пробного сжатия, оригиналы не меняются.</p>
+        <div class="saving"><b>Потенциально высвобождаемый объём</b><strong>{{ cost.potential_saving_mb }} МБ</strong></div>
+        <p class="saving-note">Прогноз объединяет лишние копии, тёмные данные и сжатие в порядке приоритета, не считая повторно уже учтённые байты. Фактическое высвобождение произойдёт только после выполнения соответствующей операции.</p>
+    </section>
+</div>
+
+<div class="two-col chart-grid">
+    <section class="panel">
+        <div class="panel-head"><h2>Объём по категориям</h2><span>МБ</span></div>
+        {% for item in categories %}
+        <div class="category-bar-row">
+            <span>{{ item.category }}</span><b>{{ item.size_mb }} МБ</b>
+            <div class="progress"><i class="blue" style="width:{{ (item.size_mb / max_category_size * 100) if max_category_size else 0 }}%"></i></div>
+        </div>
+        {% else %}<p class="muted">Нет файлов для отображения.</p>{% endfor %}
+    </section>
+    <section class="panel">
+        <div class="panel-head"><h2>Динамика экологических метрик</h2><span>до 12 последних снимков</span></div>
+        {% if trend %}
+        <svg class="trend-chart" viewBox="0 0 220 110" role="img" aria-label="Динамика экологических показателей от 0 до 100 процентов">
+            {% for tick in [100, 75, 50, 25, 0] %}
+            {% set y = 90 - tick * 0.75 %}
+            <line x1="30" y1="{{ y }}" x2="216" y2="{{ y }}" stroke="#dce5e7" stroke-width="0.35"/>
+            <text x="26" y="{{ y + 1 }}" text-anchor="end" font-size="2.6" fill="#71808a">{{ tick }}</text>
+            {% endfor %}
+            <line x1="30" y1="15" x2="30" y2="90" stroke="#71808a" stroke-width="0.45"/>
+            <line x1="30" y1="90" x2="216" y2="90" stroke="#71808a" stroke-width="0.45"/>
+            {% for line in trend.series %}
+            <polyline points="{% for point in line.points %}{{ point.x }},{{ point.y }} {% endfor %}" fill="none" stroke="{{ line.color }}" stroke-width="1.8"/>
+            {% for point in line.points %}<circle cx="{{ point.x }}" cy="{{ point.y }}" r="1.6" fill="{{ line.color }}"><title>{{ line.label }}: {{ point.date }} — {{ point.value }}</title></circle>{% endfor %}
+            {% endfor %}
+            {% for tick in trend.x_ticks %}
+            <line x1="{{ tick.x }}" y1="90" x2="{{ tick.x }}" y2="91.5" stroke="#71808a" stroke-width="0.35"/>
+            <text x="{{ tick.x }}" y="96" text-anchor="middle" font-size="2.2" fill="#71808a">{{ tick.label }}</text>
+            {% endfor %}
+            <text x="18" y="12" font-size="2.4" fill="#71808a">%</text>
+        </svg>
+        <div class="trend-legend">{% for line in trend.series %}<span><i style="background:{{ line.color }}"></i>{{ line.label }}</span>{% endfor %}</div>
+        <p class="trend-caption">Ось Y — единая шкала 0–100%; ось X — дата и время снимка (UTC+3). Объёмная токсичность, избыточность и неактуальность: выше = хуже; индекс и качество: выше = лучше. Фактический объём в МБ показан отдельно в диаграммах распределения.</p>
+        {% else %}<p class="muted">История метрик появится после расчётов на дашборде.</p>{% endif %}
+    </section>
+</div>
+<div class="two-col chart-grid">
+    {% for title, items in [('Объём по типам файлов', file_types), ('Объём по подразделениям', departments)] %}
+    <section class="panel">
+        <div class="panel-head"><h2>{{ title }}</h2><span>МБ</span></div>
+        {% for item in items %}
+        <div class="category-bar-row">
+            <span>{{ item.category }}</span><b>{{ item.size_mb }} МБ</b>
+            <div class="progress"><i class="purple" style="width:{{ (item.size_mb / max_category_size * 100) if max_category_size else 0 }}%"></i></div>
+        </div>
+        {% else %}<p class="muted">Нет файлов для отображения.</p>{% endfor %}
+    </section>
+    {% endfor %}
+</div>
+{% if show_storage_metrics %}
+{% endif %}
+{% endblock %}

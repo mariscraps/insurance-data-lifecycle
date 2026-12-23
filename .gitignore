@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/*.db
+data/backups/
+data/document_store/
+data_files/owner_uploads/*
+!data_files/owner_uploads/.gitkeep
+method_unpack/
+methodika.txt
+methodika.zip

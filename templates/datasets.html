@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}Каталог данных{% endblock %}
+{% block content %}
+<div class="catalog-page">
+    <div class="catalog-fixed">
+        <div class="catalog-heading">
+            <div>
+                <p class="eyebrow">РЕЕСТР ФАЙЛОВ</p>
+                <h1>Каталог данных</h1>
+                <p class="muted">Общие файлы и метаданные, определённые системой автоматически</p>
+            </div>
+            {% if current_user.role == 'owner' %}
+            <a class="button primary" href="{{ url_for('dataset_new') }}">Добавить набор данных</a>
+            {% endif %}
+        </div>
+        <section class="toolbar catalog-toolbar">
+            <form method="get">
+                <input name="q" value="{{ search }}" placeholder="Поиск по метаданным">
+                <select name="category" aria-label="Фильтр по категории">
+                    <option value="">Все категории</option>
+                    {% for category in categories %}<option value="{{ category }}" {% if category_filter == category %}selected{% endif %}>{{ category }}</option>{% endfor %}
+                </select>
+                <select name="status" aria-label="Фильтр по статусу">
+                    <option value="">Все статусы</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Активные</option>
+                    <option value="missing" {% if status_filter == 'missing' %}selected{% endif %}>Отсутствующие</option>
+                </select>
+                <select name="sort" aria-label="Сортировка">
+                    <option value="name" {% if sort == 'name' %}selected{% endif %}>По названию</option>
+                    <option value="size" {% if sort == 'size' %}selected{% endif %}>По объёму</option>
+                    <option value="date" {% if sort == 'date' %}selected{% endif %}>Сначала недавно открытые</option>
+                </select>
+                <button class="button secondary" type="submit">Найти</button>
+            </form>
+        </section>
+    </div>
+    <section class="table-panel catalog-table-scroll">
+        <table class="dataset-table">
+            <thead>
+            <tr>
+                <th>Файл / описание</th><th>Категория</th><th>Подразделение</th><th>Тип</th><th>Размер</th>
+                <th>Владелец</th><th>Создан</th><th>Изменён</th><th>Последнее обращение</th>
+                <th>SHA-256</th><th>Срок хранения</th><th>Статус</th><th>Действия</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in datasets %}
+            <tr>
+                <td>
+                    {% if item.status != 'missing' %}
+                    <a class="file-name-link" href="{{ url_for('dataset_view', dataset_id=item.id) }}" target="_blank" rel="noopener">{{ item.name }}</a>
+                    {% else %}<b>{{ item.name }}</b>{% endif %}
+                    <small class="table-sub">{{ item.description or 'Описание не указано' }}</small>
+                </td>
+                <td><span class="category-tag {% if item.category == 'Договоры страхования (полисы)' %}category-policy{% elif item.category == 'Страховые случаи' %}category-claims{% elif item.category == 'Документы клиентов' %}category-clients{% elif item.category == 'Финансовые данные' %}category-finance{% elif item.category == 'Справочники клиентов' %}category-reference{% elif item.category == 'Отчётность и аналитика' %}category-reports{% elif item.category == 'Логи и системные данные' %}category-logs{% else %}category-other{% endif %}">{{ item.category }}</span></td>
+                <td>{{ item.department }}</td>
+                <td title="{{ item.mime_type or 'application/octet-stream' }}">{{ item.file_type }}</td>
+                <td class="nowrap">{{ '%.3f'|format(item.size_bytes / 1024) }} КБ</td>
+                <td>{{ item.owner }}</td>
+                <td class="nowrap">{{ item.created_at|local_time if item.created_at else '—' }}</td>
+                <td class="nowrap">{{ item.updated_at|local_time if item.updated_at else '—' }}</td>
+                <td class="nowrap">{{ item.last_accessed_at|local_time if item.last_accessed_at else '—' }}</td>
+                <td><span class="checksum-short" title="{{ item.checksum }}">{{ item.checksum[:14] }}…</span></td>
+                <td class="nowrap">{{ item.retention_days // 365 }} лет</td>
+                <td><span class="status {{ item.status }}">{{ {'active': 'Активен', 'missing': 'Отсутствует', 'archive': 'Архив'} .get(item.status, item.status) }}</span></td>
+                <td class="dataset-actions">
+                    {% if item.status != 'missing' %}<a class="table-action" href="{{ url_for('dataset_download', dataset_id=item.id) }}">Скачать</a>{% endif %}
+                    {% if item.status == 'active' and current_user.role == 'owner' and item.owner_id == current_user.id %}
+                    <a class="table-action" href="{{ url_for('dataset_edit', dataset_id=item.id) }}">Изменить метаданные</a>
+                    {% elif item.status == 'active' and current_user.role == 'admin' and item.owner == 'Демонстрационные данные' %}
+                    <a class="table-action" href="{{ url_for('dataset_edit', dataset_id=item.id) }}">Изменить метаданные</a>
+                    {% elif item.status == 'active' and current_user.role == 'steward' %}
+                    <a class="table-action" href="{{ url_for('dataset_edit', dataset_id=item.id) }}">Каталогизировать</a>
+                    {% endif %}
+                    {% if current_user.role == 'admin' and item.status == 'active' %}
+                    <form method="post" action="{{ url_for('archive_dataset', dataset_id=item.id) }}">
+                        <button class="table-action" type="submit">Архивировать</button>
+                    </form>
+                    {% endif %}
+                    {% if current_user.role == 'admin' and item.status != 'deleted' %}
+                    <form method="post" action="{{ url_for('admin_delete_dataset', dataset_id=item.id) }}"
+                          onsubmit="return confirm('Удалить файл из хранилища без возможности восстановления?')">
+                        <button class="table-action danger-action" type="submit">Удалить</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="13" class="empty">Файлы по выбранным условиям не найдены.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+</div>
+{% endblock %}

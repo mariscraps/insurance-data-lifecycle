@@ -1,0 +1,4 @@
+document_id,client_id,document_type,received_date,verified
+DOC-201,CLI-001,Заявление,2025-01-12,true
+DOC-202,CLI-002,Согласие,2025-02-01,true
+DOC-203,CLI-003,Паспортная анкета,2025-03-08,false

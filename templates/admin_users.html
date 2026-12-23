@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}Пользователи и роли{% endblock %}
+{% block content %}
+<div class="topbar">
+    <div>
+        <p class="eyebrow">АДМИНИСТРИРОВАНИЕ / ДОСТУП</p>
+        <h1>Пользователи и роли</h1>
+        <p class="muted">Создание аккаунтов и изменение ролей доступны только администратору хранилища.</p>
+    </div>
+</div>
+
+<section class="form-panel">
+    <h2>Зарегистрировать пользователя</h2>
+    <form method="post" class="form-grid">
+        <input type="hidden" name="action" value="create_user">
+        <label>Имя пользователя<input name="full_name" required maxlength="120"></label>
+        <label>Корпоративная почта<input name="email" type="email" required maxlength="120" placeholder="name@insure.local"></label>
+        <label>Временный пароль<input name="temporary_password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label>Роль
+            <select name="role" required>
+                <option value="owner">Владелец данных</option>
+                <option value="steward">Дата-стюард</option>
+                <option value="admin">Администратор хранилища</option>
+                <option value="auditor">Аудитор</option>
+            </select>
+        </label>
+        <div class="form-actions"><button class="button primary" type="submit">Создать пользователя</button></div>
+    </form>
+</section>
+
+<section class="table-panel" style="margin-top:18px">
+    <h2>Учётные записи и роли</h2>
+    <table>
+        <thead><tr><th>Пользователь</th><th>Корпоративная почта</th><th>Текущая роль</th><th>Изменить роль</th></tr></thead>
+        <tbody>
+        {% for user in users %}
+        <tr>
+            <td><b>{{ user.full_name }}</b></td>
+            <td>{{ user.email }}</td>
+            <td><span class="tag">{{ user.role }}</span></td>
+            <td>
+                {% if user.email == 'admin@insure.local' %}
+                <span class="tag green">Главный администратор — роль закреплена</span>
+                {% else %}
+                <form class="inline-form" method="post">
+                    <input type="hidden" name="action" value="change_role">
+                    <input type="hidden" name="user_id" value="{{ user.id }}">
+                    <select name="role">
+                        <option value="owner" {% if user.role == 'owner' %}selected{% endif %}>Владелец данных</option>
+                        <option value="steward" {% if user.role == 'steward' %}selected{% endif %}>Дата-стюард</option>
+                        <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Администратор хранилища</option>
+                        <option value="auditor" {% if user.role == 'auditor' %}selected{% endif %}>Аудитор</option>
+                    </select>
+                    <button class="button small" type="submit">Сохранить</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+{% endblock %}
